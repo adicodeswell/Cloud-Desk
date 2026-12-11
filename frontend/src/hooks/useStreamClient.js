@@ -4,13 +4,7 @@ import toast from "react-hot-toast";
 import { initializeStreamClient, disconnectStreamClient } from "../lib/stream";
 import { sessionApi } from "../api/sessions";
 
-function useStreamClient(
-  session,
-  loadingSession,
-  isHost,
-  isParticipant,
-  isViewer = false,
-) {
+function useStreamClient(session, loadingSession, isHost, isParticipant) {
   const [streamClient, setStreamClient] = useState(null);
   const [call, setCall] = useState(null);
   const [chatClient, setChatClient] = useState(null);
@@ -18,9 +12,6 @@ function useStreamClient(
   const [isInitializingCall, setIsInitializingCall] = useState(true);
   const callId = session?.callId;
   const sessionStatus = session?.status;
-  const sessionType =
-    session?.sessionType === "livestream" ? "livestream" : "interactive";
-  const isLivestreamLive = Boolean(session?.livestream?.isLive);
 
   useEffect(() => {
     let isMounted = true;
@@ -28,11 +19,7 @@ function useStreamClient(
     let chatClientInstance = null;
 
     const initCall = async () => {
-      if (
-        !callId ||
-        (!isHost && !isParticipant && !isViewer) ||
-        sessionStatus === "completed"
-      ) {
+      if (!callId || !isHost && !isParticipant || sessionStatus === "completed") {
         setIsInitializingCall(false);
         return;
       }
@@ -40,8 +27,7 @@ function useStreamClient(
       setIsInitializingCall(true);
 
       try {
-        const { token, userId, userName, userImage } =
-          await sessionApi.getStreamToken();
+        const { token, userId, userName, userImage } = await sessionApi.getStreamToken();
 
         const client = await initializeStreamClient(
           {
@@ -49,50 +35,35 @@ function useStreamClient(
             name: userName,
             image: userImage,
           },
-          token,
+          token
         );
         if (!isMounted) return;
 
         setStreamClient(client);
 
-        const callType = "default";
-        videoCall = client.call(callType, callId);
-        
-        await videoCall.join({ create: isHost });
-        
-        // Automatically enable media for everyone in this interactive pivot
-        videoCall.camera.enable();
-        videoCall.microphone.enable();
-        
+        videoCall = client.call("default", callId);
+        await videoCall.join({ create: true });
         if (!isMounted) return;
         setCall(videoCall);
 
-        // Only initialize Stream Chat for interactive sessions
-        if (sessionType !== "livestream") {
-          try {
-            const apiKey = import.meta.env.VITE_STREAM_API_KEY;
-            chatClientInstance = StreamChat.getInstance(apiKey);
+        const apiKey = import.meta.env.VITE_STREAM_API_KEY;
+        chatClientInstance = StreamChat.getInstance(apiKey);
 
-            await chatClientInstance.connectUser(
-              {
-                id: userId,
-                name: userName,
-                image: userImage,
-              },
-              token,
-            );
-            if (!isMounted) return;
-            setChatClient(chatClientInstance);
+        await chatClientInstance.connectUser(
+          {
+            id: userId,
+            name: userName,
+            image: userImage,
+          },
+          token
+        );
+        if (!isMounted) return;
+        setChatClient(chatClientInstance);
 
-            const chatChannel = chatClientInstance.channel("messaging", callId);
-            await chatChannel.watch();
-            if (!isMounted) return;
-            setChannel(chatChannel);
-          } catch (chatError) {
-            console.error("Error initializing Stream Chat:", chatError);
-            // We don't toast here to avoid confusing the user if video is working
-          }
-        }
+        const chatChannel = chatClientInstance.channel("messaging", callId);
+        await chatChannel.watch();
+        if (!isMounted) return;
+        setChannel(chatChannel);
       } catch (error) {
         toast.error("Failed to join video call");
         console.error("Error init call", error);
@@ -119,16 +90,7 @@ function useStreamClient(
         }
       })();
     };
-  }, [
-    callId,
-    sessionStatus,
-    loadingSession,
-    isHost,
-    isParticipant,
-    isViewer,
-    sessionType,
-    isLivestreamLive,
-  ]);
+  }, [callId, sessionStatus, loadingSession, isHost, isParticipant]);
 
   return {
     streamClient,

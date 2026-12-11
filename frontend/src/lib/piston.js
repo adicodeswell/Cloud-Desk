@@ -15,10 +15,9 @@ const LANGUAGE_VERSIONS = {
 /**
  * @param {string} language - programming language
  * @param {string} code - source code to executed
- * @param {string} roomId - the room ID
- * @returns {Promise<{success:boolean, output?:string, error?: string, async?: boolean}>}
+ * @returns {Promise<{success:boolean, output?:string, error?: string}>}
  */
-export async function executeCode(language, code, roomId) {
+export async function executeCode(language, code) {
   try {
     if (!LANGUAGE_VERSIONS[language]) {
       return {
@@ -27,20 +26,7 @@ export async function executeCode(language, code, roomId) {
       };
     }
 
-    const response = await axiosInstance.post("/code/execute", {
-      language,
-      code,
-      roomId,
-    });
-    
-    if (response.status === 202) {
-      return {
-        success: true,
-        async: true,
-        message: "Execution started...",
-      };
-    }
-
+    const response = await axiosInstance.post("/code/execute", { language, code });
     const data = response.data;
 
     const output = data.run.output || "";
@@ -60,7 +46,8 @@ export async function executeCode(language, code, roomId) {
     };
   } catch (error) {
     const serverError =
-      error?.response?.data?.details || error?.response?.data?.message;
+      error?.response?.data?.details ||
+      error?.response?.data?.message;
 
     return {
       success: false,
